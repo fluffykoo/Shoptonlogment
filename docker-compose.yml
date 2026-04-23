@@ -1,0 +1,101 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: shoptonlogement-postgres
+    environment:
+      POSTGRES_USER: shopuser
+      POSTGRES_PASSWORD: shop_pass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-sql:/docker-entrypoint-initdb.d
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: shoptonlogement-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: shopuser
+      RABBITMQ_DEFAULT_PASS: shop_pass
+
+  service-registry:
+    build: ./shoptonlogement-service-registry
+    container_name: shoptonlogement-service-registry
+    ports:
+      - "8081:8081"
+
+  api-gateway:
+    build: ./shoptonlogement-api-gateway
+    container_name: shoptonlogement-api-gateway
+    ports:
+      - "8082:8082"
+    environment:
+      EUREKA_URI: http://service-registry:8081/eureka
+    depends_on:
+      - service-registry
+      - user-service
+      - logement-service
+      - reservation-service
+
+  user-service:
+    build: ./shoptonlogement-user-service
+    container_name: shoptonlogement-user-service
+    ports:
+      - "8083:8083"
+    environment:
+      EUREKA_URI: http://service-registry:8081/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/user_service_db
+      DB_USERNAME: shopuser
+      DB_PASSWORD: shop_pass
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: shopuser
+      RABBITMQ_PASS: shop_pass
+    depends_on:
+      - postgres
+      - service-registry
+      - rabbitmq
+
+  logement-service:
+    build: ./shoptonlogement-logement-service
+    container_name: shoptonlogement-logement-service
+    ports:
+      - "8084:8084"
+    environment:
+      EUREKA_URI: http://service-registry:8081/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/logement_service_db
+      DB_USERNAME: shopuser
+      DB_PASSWORD: shop_pass
+    depends_on:
+      - postgres
+      - service-registry
+
+  reservation-service:
+    build: ./shoptonlogement-reservation
+    container_name: shoptonlogement-reservation-service
+    ports:
+      - "8085:8085"
+    environment:
+      EUREKA_URI: http://service-registry:8081/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/reservation_service_db
+      DB_USERNAME: shopuser
+      DB_PASSWORD: shop_pass
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: shopuser
+      RABBITMQ_PASS: shop_pass
+    depends_on:
+      - postgres
+      - service-registry
+      - rabbitmq
+
+  frontend:
+    build: shoptonlogement-frontend/src/main/frontend
+    container_name: shoptonlogement-frontend
+    ports:
+      - "5173:5173"
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+    depends_on:
+      - api-gateway
+
+volumes:
+  pgdata:

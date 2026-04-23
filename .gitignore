@@ -1,0 +1,27 @@
+# Mac
+.DS_Store
+**/.DS_Store
+
+# IDE
+.idea/
+*.iml
+
+# Maven local repo
+.m2/
+
+# Build outputs
+target/
+*.class
+*.jar
+*.war
+
+# Logs
+*.log
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+
+# Spring Boot
+*.pid
